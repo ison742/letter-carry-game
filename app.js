@@ -202,10 +202,11 @@
   function checkGuess() {
     if (state.animating || !state.slots.every(Boolean)) return;
     const guess = state.slots.map((id) => state.tiles.find((tile) => tile.id === id).letter).join("");
+    state.attempts += 1;
     const missingCarry = state.tiles.filter((tile) => tile.carry && !state.slots.includes(tile.id));
-    if (missingCarry.length) { recordAttempt(guess, false, "Carry-over missing"); state.attempts += 1; state.roundAttempts += 1; return wrongFeedback("Every blue carry-over tile must be used."); }
+    if (missingCarry.length) { recordAttempt(guess, false, "Carry-over missing"); state.roundAttempts += 1; return wrongFeedback("Every blue carry-over tile must be used."); }
     const solution = state.chain[state.round];
-    if (guess !== solution) { recordAttempt(guess, false, "Not the hidden word"); state.attempts += 1; state.roundAttempts += 1; return wrongFeedback("That fits, but it isn’t the hidden word. Rearrange and try again."); }
+    if (guess !== solution) { recordAttempt(guess, false, "Not the hidden word"); state.roundAttempts += 1; return wrongFeedback("That fits, but it isn’t the hidden word. Rearrange and try again."); }
     recordAttempt(guess, true, "Solved");
     state.animating = true; state.feedback = "That’s it — carry those letters forward!"; state.feedbackType = "success"; render();
     const active = els.stack.querySelector(".word-row.is-active"); active?.classList.add("is-correct");
