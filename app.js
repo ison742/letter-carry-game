@@ -18,19 +18,22 @@
     ["Hints spent", "You’ve used all three this game."]
   ];
   const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  const ROUND_SECONDS = 60;
   const qs = (selector) => document.querySelector(selector);
   const els = {
     stack: qs("#word-stack"), bank: qs("#letter-bank"), status: qs("#game-status"),
     attempts: qs("#attempts-label"), roundKicker: qs("#round-kicker"), roundPrompt: qs("#round-prompt"),
     progressLabel: qs("#progress-label"), progressBar: qs("#progress-bar"), tileCount: qs("#tile-count"),
-    carryLegend: qs("#carry-legend"), submit: qs("#submit-button"), clear: qs("#clear-button"),
+    carryLegend: qs("#carry-legend"), submit: qs("#submit-button"), retry: qs("#retry-button"), clear: qs("#clear-button"),
     attemptHistory: qs("#attempt-history"), attemptCount: qs("#attempt-count"), attemptList: qs("#attempt-list"),
     shuffle: qs("#shuffle-button"), hint: qs("#hint-button"), hintTitle: qs("#hint-title"),
+    timer: qs("#round-timer"),
     hintDescription: qs("#hint-description"), hintPips: qs("#hint-pips"), restart: qs("#restart-button"),
     howButton: qs("#how-button"), howDialog: qs("#how-dialog"), winDialog: qs("#win-dialog"),
     winSummary: qs("#win-summary"), winWords: qs("#win-words"), playAgain: qs("#play-again-button")
   };
   let state;
+  let timerHandle = null;
 
   function randomInt(max) {
     if (window.crypto?.getRandomValues) {
@@ -74,7 +77,7 @@
     state = {
       chainIndex, chain: CHAINS[chainIndex], round: 0, solved: [], tiles: [], slots: [],
       locked: new Set(), eliminated: new Set(), hintsUsed: 0, attempts: 0, roundAttempts: 0,
-      attemptHistory: [],
+      attemptHistory: [], timeLeft: ROUND_SECONDS, timedOut: false,
       feedback: "Choose letters to build your guess.", feedbackType: "neutral", animating: false
     };
     prepareRound();
@@ -87,9 +90,36 @@
     state.attemptHistory = [];
     state.feedback = state.round === 0 ? "Choose letters to build your guess." : "Rearrange every blue letter, then add one new letter.";
     state.feedbackType = "neutral"; state.animating = false;
+    startRoundTimer();
     render();
   }
-  function render() { renderStack(); renderBank(); renderAttempts(); renderChrome(); }
+  function startRoundTimer() {
+    if (timerHandle) window.clearInterval(timerHandle);
+    state.timeLeft = ROUND_SECONDS; state.timedOut = false;
+    renderTimer();
+    timerHandle = window.setInterval(tickTimer, 1000);
+  }
+  function tickTimer() {
+    if (state.animating) return;
+    state.timeLeft -= 1;
+    if (state.timeLeft <= 0) { state.timeLeft = 0; return handleTimeout(); }
+    renderTimer();
+  }
+  function renderTimer() {
+    const minutes = Math.floor(state.timeLeft / 60);
+    const seconds = state.timeLeft % 60;
+    els.timer.textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+    els.timer.classList.toggle("is-low", state.timeLeft <= 10 && state.timeLeft > 0);
+    els.timer.classList.toggle("is-over", state.timedOut);
+  }
+  function handleTimeout() {
+    window.clearInterval(timerHandle); timerHandle = null;
+    state.timedOut = true;
+    state.feedback = "Game Over — time ran out on this round."; state.feedbackType = "error";
+    render();
+  }
+  function retryRound() { prepareRound(); }
+  function render() { renderStack(); renderBank(); renderAttempts(); renderChrome(); renderTimer(); }
   function renderStack() {
     els.stack.innerHTML = "";
     for (let row = 0; row < 6; row += 1) {
@@ -114,7 +144,7 @@
           if (tile) {
             slot.textContent = tile.letter; slot.classList.add("is-filled"); slot.dataset.tileId = tile.id;
             if (state.locked.has(position)) slot.classList.add("is-locked");
-            slot.disabled = state.locked.has(position) || state.animating;
+            slot.disabled = state.locked.has(position) || state.animating || state.timedOut;
             slot.setAttribute("aria-label", `${tile.letter} in position ${position + 1}${state.locked.has(position) ? ", revealed and locked" : ", remove"}`);
             slot.addEventListener("click", () => removeFromSlot(position));
           } else { slot.disabled = true; slot.setAttribute("aria-label", `Empty position ${position + 1}`); }
@@ -133,7 +163,7 @@
       if (tile.carry) button.classList.add("is-carry");
       if (state.slots.includes(tile.id)) button.classList.add("is-selected");
       if (state.eliminated.has(tile.id)) button.classList.add("is-eliminated");
-      button.disabled = state.animating || state.slots.includes(tile.id) || state.eliminated.has(tile.id);
+      button.disabled = state.animating || state.timedOut || state.slots.includes(tile.id) || state.eliminated.has(tile.id);
       const kind = tile.carry ? "carried letter, must use" : "new letter";
       const condition = state.eliminated.has(tile.id) ? ", eliminated distractor" : state.slots.includes(tile.id) ? ", selected" : "";
       button.setAttribute("aria-label", `${tile.letter}, ${kind}${condition}`);
@@ -162,9 +192,10 @@
     els.status.textContent = state.feedback;
     els.status.className = `game-status ${state.feedbackType === "error" ? "is-error" : state.feedbackType === "success" ? "is-success" : ""}`;
     els.attempts.textContent = `${state.attempts} ${state.attempts === 1 ? "guess" : "guesses"}`;
-    els.submit.disabled = !state.slots.every(Boolean) || state.animating;
-    els.clear.disabled = !state.slots.some((tile, index) => tile && !state.locked.has(index)) || state.animating;
-    els.shuffle.disabled = state.animating; els.hint.disabled = remaining === 0 || state.animating;
+    els.submit.hidden = state.timedOut; els.retry.hidden = !state.timedOut;
+    els.submit.disabled = !state.slots.every(Boolean) || state.animating || state.timedOut;
+    els.clear.disabled = !state.slots.some((tile, index) => tile && !state.locked.has(index)) || state.animating || state.timedOut;
+    els.shuffle.disabled = state.animating || state.timedOut; els.hint.disabled = remaining === 0 || state.animating || state.timedOut;
     els.hint.innerHTML = remaining ? `Use hint <span>${remaining} left</span>` : "No hints left";
     els.hintTitle.textContent = HINT_COPY[state.hintsUsed][0]; els.hintDescription.textContent = HINT_COPY[state.hintsUsed][1];
     els.hintPips.innerHTML = "";
@@ -177,7 +208,7 @@
     return true;
   }
   function selectTile(tileId, clearedPrevious = false) {
-    if (state.animating || state.eliminated.has(tileId) || state.slots.includes(tileId)) return;
+    if (state.animating || state.timedOut || state.eliminated.has(tileId) || state.slots.includes(tileId)) return;
     let position = state.slots.findIndex((value) => value === null);
     if (position === -1) {
       clearedPrevious = clearFullGuessForReplacement();
@@ -190,17 +221,18 @@
     if (isComplete) checkGuess();
   }
   function removeFromSlot(position) {
-    if (state.animating || state.locked.has(position)) return;
+    if (state.animating || state.timedOut || state.locked.has(position)) return;
     state.slots[position] = null; setFeedback("Letter returned to the bank.");
   }
   function setFeedback(message, type = "neutral") { state.feedback = message; state.feedbackType = type; render(); }
   function clearUnlocked() {
+    if (state.timedOut) return;
     state.slots = state.slots.map((tile, index) => state.locked.has(index) ? tile : null);
     setFeedback("The unlocked letters are back in the bank.");
   }
-  function shuffleBank() { state.tiles = shuffle(state.tiles); setFeedback("Letters shuffled."); }
+  function shuffleBank() { if (state.timedOut) return; state.tiles = shuffle(state.tiles); setFeedback("Letters shuffled."); }
   function checkGuess() {
-    if (state.animating || !state.slots.every(Boolean)) return;
+    if (state.animating || state.timedOut || !state.slots.every(Boolean)) return;
     const guess = state.slots.map((id) => state.tiles.find((tile) => tile.id === id).letter).join("");
     const missingCarry = state.tiles.filter((tile) => tile.carry && !state.slots.includes(tile.id));
     if (missingCarry.length) { recordAttempt(guess, false, "Carry-over missing"); state.attempts += 1; state.roundAttempts += 1; return wrongFeedback("Every blue carry-over tile must be used."); }
@@ -218,12 +250,13 @@
     window.setTimeout(() => active?.classList.remove("is-wrong"), 420);
   }
   function finishRound(solution) {
+    if (timerHandle) { window.clearInterval(timerHandle); timerHandle = null; }
     state.solved.push(solution);
     if (state.round === 5) { state.feedback = "Climb complete!"; state.feedbackType = "success"; state.animating = false; render(); return showWin(); }
     state.round += 1; prepareRound();
   }
   function useHint() {
-    if (state.animating || state.hintsUsed >= 3) return;
+    if (state.animating || state.timedOut || state.hintsUsed >= 3) return;
     if (state.hintsUsed === 0) eliminateDistractor();
     if (state.hintsUsed === 1) revealPosition(0);
     if (state.hintsUsed === 2) revealPosition(1);
@@ -268,17 +301,18 @@
       hintsUsed: state.hintsUsed, attempts: state.attempts,
       attemptHistory: state.attemptHistory.map((attempt) => ({ ...attempt })),
       tiles: state.tiles.map((tile) => ({ letter: tile.letter, carry: tile.carry, eliminated: state.eliminated.has(tile.id) })),
-      locked: [...state.locked] };
+      locked: [...state.locked], timeLeft: state.timeLeft, timedOut: state.timedOut };
   }
 
   els.submit.addEventListener("click", checkGuess); els.clear.addEventListener("click", clearUnlocked);
   els.shuffle.addEventListener("click", shuffleBank); els.hint.addEventListener("click", useHint);
+  els.retry.addEventListener("click", retryRound);
   els.restart.addEventListener("click", newGame); els.playAgain.addEventListener("click", newGame);
   els.howButton.addEventListener("click", () => els.howDialog.showModal());
   document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
   document.querySelectorAll("dialog").forEach((dialog) => dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); }));
   document.addEventListener("keydown", (event) => {
-    if (document.querySelector("dialog[open]") || state.animating) return;
+    if (document.querySelector("dialog[open]") || state.animating || state.timedOut) return;
     if (/^[a-z]$/i.test(event.key)) chooseByKeyboard(event.key.toUpperCase());
     if (event.key === "Backspace") { event.preventDefault(); removeLastUnlocked(); }
     if (event.key === "Enter" && !els.submit.disabled) checkGuess();

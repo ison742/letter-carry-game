@@ -45,6 +45,10 @@ main { padding: 54px 0 36px; }
 .round-copy strong { font-family: Georgia, "Times New Roman", serif; font-size: 22px; font-weight: 500; }
 .progress-wrap { width: 188px; text-align: right; }
 .progress-wrap > span { color: var(--chalk-dim); font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.round-timer { font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 750; color: var(--chalk); opacity: .82; }
+.round-timer.is-low { color: var(--coral); opacity: 1; animation: pulse 1s ease-in-out infinite; }
+.round-timer.is-over { color: var(--coral); opacity: 1; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 .progress-track { height: 4px; margin-top: 9px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.14); }
 .progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--coral); transition: width .45s ease; }
 .game-layout { position: relative; display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(300px, .68fr); min-height: 560px; }
@@ -121,7 +125,7 @@ kbd { padding: 2px 5px; border: 1px solid rgba(255,255,255,.18); border-bottom-w
 @media (max-width: 760px) {
   .page-shell { width: min(100% - 22px, 620px); } .site-header { height: 78px; } .brand-mark { width: 34px; height: 34px; } .brand strong { font-size: 15px; } .brand small, .text-button { display: none; }
   main { padding-top: 34px; } .hero { margin-bottom: 28px; } .hero h1 { font-size: clamp(40px, 13vw, 58px); } .hero p { padding: 0 12px; font-size: 13px; }
-  .game-card { border-width: 5px; border-radius: 20px; } .game-topline { align-items: center; padding: 21px 19px; } .round-copy strong { font-size: 18px; } .progress-wrap { width: 112px; }
+  .game-card { border-width: 5px; border-radius: 20px; } .game-topline { align-items: center; padding: 21px 19px; } .round-copy strong { font-size: 18px; } .progress-wrap { width: 112px; } .round-timer { font-size: 19px; }
   .game-layout { grid-template-columns: 1fr; } .word-column { padding: 25px 17px 20px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.12); }
   .word-stack { min-height: 380px; gap: 9px; } .word-row { grid-template-columns: 20px 1fr; gap: 7px; min-height: 50px; } .slot-group { gap: 5px; }
   .answer-slot { width: min(10.3vw, 46px); border-radius: 7px; font-size: 21px; } .status-row { padding-top: 13px; } .game-status { max-width: 75%; font-size: 10px; }
@@ -130,7 +134,7 @@ kbd { padding: 2px 5px; border: 1px solid rgba(255,255,255,.18); border-bottom-w
   .modal-inner { padding: 37px 25px 28px; }
 }
 @media (max-width: 410px) {
-  .game-topline { gap: 12px; } .progress-wrap { width: 90px; } .word-column { padding-inline: 11px; } .row-number { font-size: 9px; }
+  .game-topline { gap: 12px; } .progress-wrap { width: 90px; } .round-timer { font-size: 16px; } .word-column { padding-inline: 11px; } .row-number { font-size: 9px; }
   .answer-slot { width: clamp(28px, 8.7vw, 36px); font-size: 18px; } .hint-copy strong { font-size: 15px; } .hint-copy small { max-width: 145px; font-size: 9px; } .hint-button { padding: 0 13px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
