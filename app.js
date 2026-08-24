@@ -227,7 +227,9 @@
     if (state.hintsUsed === 0) eliminateDistractor();
     if (state.hintsUsed === 1) revealPosition(0);
     if (state.hintsUsed === 2) revealPosition(1);
-    state.hintsUsed += 1; render();
+    state.hintsUsed += 1;
+    if (state.slots.every(Boolean)) return checkGuess();
+    render();
   }
   function eliminateDistractor() {
     const solution = new Set(state.chain[state.round]);
